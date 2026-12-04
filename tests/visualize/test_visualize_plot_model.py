@@ -107,14 +107,8 @@ def test_data_mc(tmp_path, utils, caplog):
             )
             assert mock_close_safe.call_args_list == [((fig, None, True), {})]
             # custom colors propagated to histogram
-            assert (
-                fig.axes[0].containers[0].patches[0].get_facecolor()
-                == mpl.colors.to_rgba_array("blue")
-            ).all()
-            assert (
-                fig.axes[0].containers[1].patches[0].get_facecolor()
-                == mpl.colors.to_rgba_array("red")
-            ).all()
+            assert fig.axes[0].patches[0].get_facecolor() == mpl.colors.to_rgba("blue")
+            assert fig.axes[0].patches[1].get_facecolor() == mpl.colors.to_rgba("red")
 
     assert "predicted yield is zero in 1 bin(s), excluded from ratio plot" in [
         rec.message for rec in caplog.records
@@ -134,6 +128,57 @@ def test_data_mc(tmp_path, utils, caplog):
         )
 
     plt.close("all")
+
+
+def test_data_mc_histogram_artists():
+    bin_edges = np.asarray([1, 2, 4, 8])
+    histogram_dict_list = [
+        {
+            "label": label,
+            "isData": label == "Data",
+            "yields": np.asarray(yields),
+            "variable": "x",
+        }
+        for label, yields in (
+            ("Background", [4, 0, 8]),
+            ("Signal", [2, 0, -1]),
+            ("Data", [6, 2, 7]),
+        )
+    ]
+
+    with np.errstate(divide="ignore", invalid="ignore"):
+        figure = plot_model.data_mc(
+            histogram_dict_list,
+            np.asarray([0.6, 0.5, 1.4]),
+            bin_edges,
+            close_figure=True,
+        )
+    main_ax, ratio_ax = figure.axes
+    background, signal, uncertainty = main_ax.patches
+    (ratio_band,) = ratio_ax.patches
+
+    for artist in (background, signal, uncertainty, ratio_band):
+        assert isinstance(artist, mpl.patches.StepPatch)
+        np.testing.assert_array_equal(artist.get_data().edges, bin_edges)
+
+    np.testing.assert_array_equal(background.get_data().values, [4, 0, 8])
+    np.testing.assert_array_equal(background.get_data().baseline, [0, 0, 0])
+    np.testing.assert_array_equal(signal.get_data().values, [6, 0, 7])
+    np.testing.assert_array_equal(signal.get_data().baseline, [4, 0, 8])
+    assert background.get_facecolor() == mpl.colors.to_rgba("C0")
+    assert signal.get_facecolor() == mpl.colors.to_rgba("C1")
+    assert uncertainty.get_hatch() == ratio_band.get_hatch() == "///"
+    np.testing.assert_allclose(uncertainty.get_data().values, [6.6, 0.5, 8.4])
+    np.testing.assert_allclose(uncertainty.get_data().baseline, [5.4, -0.5, 5.6])
+    np.testing.assert_allclose(ratio_band.get_data().values, [1.1, np.nan, 1.2])
+    np.testing.assert_allclose(ratio_band.get_data().baseline, [0.9, np.nan, 0.8])
+    assert sum(ratio_band.get_path().codes == mpl.path.Path.MOVETO) == 2
+    assert [text.get_text() for text in main_ax.get_legend().texts] == [
+        "Signal",
+        "Background",
+        "Uncertainty",
+        "Data",
+    ]
 
 
 def test_templates(tmp_path, utils, caplog):
@@ -171,6 +216,16 @@ def test_templates(tmp_path, utils, caplog):
         label=label,
     )
     utils.assert_images_match("tests/visualize/reference/templates.png", fname)
+
+    (nominal_band,) = fig.axes[0].patches
+    (ratio_band,) = fig.axes[1].patches
+    for band in (nominal_band, ratio_band):
+        assert isinstance(band, mpl.patches.StepPatch)
+        np.testing.assert_array_equal(band.get_data().edges, bin_edges)
+    np.testing.assert_allclose(nominal_band.get_data().values, [1.05, 1.26])
+    np.testing.assert_allclose(nominal_band.get_data().baseline, [0.95, 1.14])
+    np.testing.assert_allclose(ratio_band.get_data().values, [1.05, 1.05])
+    np.testing.assert_allclose(ratio_band.get_data().baseline, [0.95, 0.95])
 
     # compare figure returned by function
     fname = tmp_path / "fig_from_return.png"
