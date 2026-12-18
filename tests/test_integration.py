@@ -318,3 +318,104 @@ def test_histogram_reading(tmp_path, histogram_creator):
     best_twice_nll_expected = 17.194205
     assert np.allclose(fit_results.bestfit, bestfit_expected)
     assert np.allclose(fit_results.best_twice_nll, best_twice_nll_expected)
+
+
+def test_sample_merging_and_renaming(example_spec_multiple_backgrounds):
+    """Integration test crossing model_utils LightModel to tabulate and visualize."""
+    model, data = cabinetry.model_utils.model_and_data(
+        example_spec_multiple_backgrounds
+    )
+    fit_results = cabinetry.fit.fit(model, data)
+
+    pred_orig = cabinetry.model_utils.prediction(model, fit_results=fit_results)
+    sample_update_map = {"Total Background": ["Background", "Background 2"]}
+    pred_merged = cabinetry.model_utils.prediction(
+        model, fit_results=fit_results, sample_update_map=sample_update_map
+    )
+
+    assert isinstance(pred_merged.model, cabinetry.model_utils.LightModel)
+    assert pred_merged.model.config.samples == ["Total Background", "Signal"]
+    assert np.allclose(
+        pred_merged.model_yields[0][0],
+        np.add(pred_orig.model_yields[0][0], pred_orig.model_yields[0][1]),
+    )
+    assert np.allclose(pred_merged.model_yields[0][1], pred_orig.model_yields[0][2])
+    assert np.allclose(
+        pred_merged.total_stdev_model_bins[0][-1],
+        pred_orig.total_stdev_model_bins[0][-1],
+    )
+    assert np.allclose(
+        pred_merged.total_stdev_model_channels[0][-1],
+        pred_orig.total_stdev_model_channels[0][-1],
+    )
+
+    # verify tabulate with LightModel preserves totals and reflects merged sample order
+    tables_orig = cabinetry.tabulate.yields(
+        pred_orig, data, per_bin=True, per_channel=True, save_tables=False
+    )
+    tables_merged = cabinetry.tabulate.yields(
+        pred_merged, data, per_bin=True, per_channel=True, save_tables=False
+    )
+    assert [row["sample"] for row in tables_merged["yields_per_bin"]] == [
+        "Total Background",
+        "Signal",
+        "total",
+        "data",
+    ]
+    assert [row["sample"] for row in tables_merged["yields_per_channel"]] == [
+        "Total Background",
+        "Signal",
+        "total",
+        "data",
+    ]
+    assert tables_merged["yields_per_bin"][-2:] == tables_orig["yields_per_bin"][-2:]
+    assert (
+        tables_merged["yields_per_channel"][-2:]
+        == tables_orig["yields_per_channel"][-2:]
+    )
+
+    # verify visualize with LightModel renders merged/reordered legend labels
+    figs_merged = cabinetry.visualize.data_mc(
+        pred_merged, data, save_figure=False, close_figure=True
+    )
+    assert figs_merged is not None and len(figs_merged) == 1
+    legend_texts = [
+        text.get_text() for text in figs_merged[0]["figure"].axes[0].get_legend().texts
+    ]
+    assert legend_texts == ["Signal", "Total Background", "Uncertainty", "Data"]
+
+    # renaming/reordering pre-fit prediction preserves fits and updates plot/table
+    pred_reordered = cabinetry.model_utils.prediction(
+        model,
+        sample_update_map={"Sig renamed": ["Signal"], "Bkg 2": ["Background 2"]},
+    )
+    assert pred_reordered.model.config.samples == [
+        "Sig renamed",
+        "Bkg 2",
+        "Background",
+    ]
+    tables_reordered = cabinetry.tabulate.yields(
+        pred_reordered, data, per_bin=False, per_channel=True, save_tables=False
+    )
+    assert [row["sample"] for row in tables_reordered["yields_per_channel"]] == [
+        "Sig renamed",
+        "Bkg 2",
+        "Background",
+        "total",
+        "data",
+    ]
+    figs_reordered = cabinetry.visualize.data_mc(
+        pred_reordered, data, save_figure=False, close_figure=True
+    )
+    assert figs_reordered is not None and len(figs_reordered) == 1
+    reordered_legend = [
+        text.get_text()
+        for text in figs_reordered[0]["figure"].axes[0].get_legend().texts
+    ]
+    assert reordered_legend == [
+        "Background",
+        "Bkg 2",
+        "Sig renamed",
+        "Uncertainty",
+        "Data",
+    ]
