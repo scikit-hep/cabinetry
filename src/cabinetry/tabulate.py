@@ -83,7 +83,7 @@ def _save_tables(
 
 
 def _yields_per_bin(
-    model: pyhf.pdf.Model,
+    model: pyhf.pdf.Model | model_utils.LightModel,
     model_yields: list[list[list[float]]],
     total_stdev_model: list[list[list[float]]],
     data: list[list[float]],
@@ -93,7 +93,8 @@ def _yields_per_bin(
     """Outputs and returns a yield table with predicted and observed yields per bin.
 
     Args:
-        model (pyhf.pdf.Model): the model which the table corresponds to
+        model (pyhf.pdf.Model | model_utils.LightModel): the model which the table
+            corresponds to
         model_yields (list[list[list[float]]]): yields per channel, sample, and bin
         total_stdev_model (list[list[list[float]]]): total model standard deviation per
             channel, sample and bin
@@ -154,7 +155,7 @@ def _yields_per_bin(
 
 
 def _yields_per_channel(
-    model: pyhf.pdf.Model,
+    model: pyhf.pdf.Model | model_utils.LightModel,
     model_yields: list[list[float]],
     total_stdev_model: list[list[float]],
     data: list[float],
@@ -164,7 +165,8 @@ def _yields_per_channel(
     """Outputs and returns a yield table with predicted and observed yields per channel.
 
     Args:
-        model (pyhf.pdf.Model): the model which the table corresponds to
+        model (pyhf.pdf.Model | model_utils.LightModel): the model which the table
+            corresponds to
         model_yields (list[list[float]]): yields per channel and sample
         total_stdev_model (list[list[float]]): total model standard deviation per
             channel and sample
