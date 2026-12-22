@@ -1,8 +1,10 @@
 import copy
+import logging
 import pathlib
 from unittest import mock
 
 import numpy as np
+import pyhf
 import pytest
 
 from cabinetry import histo
@@ -371,7 +373,8 @@ def test_WorkspaceBuilder_channels(mock_contains, mock_histogram):
     assert channels[0]["samples"][0]["modifiers"] == []
 
 
-def test_WorkspaceBuilder_measurements():
+def test_WorkspaceBuilder_measurements(caplog):
+    caplog.set_level(logging.WARNING)
     example_config = {
         "General": {"Measurement": "fit", "HistogramFolder": "path"},
         "NormFactors": [
@@ -461,6 +464,111 @@ def test_WorkspaceBuilder_measurements():
         ws_builder = workspace.WorkspaceBuilder(example_config_sys)
         assert ws_builder.measurements() == expected_measurement_sys
         assert mock_find_const.call_args_list == [(("par_A",), {})]
+
+    # fixed NormFactor overrides Nominal and correlated systematic uses ModifierName
+    caplog.clear()
+    example_config_fixed_override = {
+        "General": {
+            "Measurement": "fit",
+            "POI": "mu",
+            "HistogramFolder": "path",
+            "Fixed": [
+                {"Name": "mu", "Value": 0.0},
+                {"Name": "mu_same", "Value": 1.0},
+                {"Name": "SharedSys", "Value": 1.5},
+            ],
+        },
+        "NormFactors": [
+            {"Name": "mu", "Nominal": 1.0},
+            {"Name": "mu_same", "Nominal": 1.0},
+        ],
+        "Systematics": [
+            {
+                "Name": "Sys_SR1",
+                "ModifierName": "SharedSys",
+                "Type": "Normalization",
+                "Up": {"Normalization": 0.1},
+                "Down": {"Normalization": -0.1},
+            },
+            {
+                "Name": "Sys_SR2",
+                "ModifierName": "SharedSys",
+                "Type": "Normalization",
+                "Up": {"Normalization": 0.2},
+                "Down": {"Normalization": -0.2},
+            },
+        ],
+    }
+    expected_measurement_fixed_override = [
+        {
+            "name": "fit",
+            "config": {
+                "poi": "mu",
+                "parameters": [
+                    {"name": "mu", "inits": [0.0], "fixed": True},
+                    {"name": "mu_same", "inits": [1.0], "fixed": True},
+                    {"name": "SharedSys", "inits": [1.5], "fixed": True},
+                ],
+            },
+        }
+    ]
+    ws_builder = workspace.WorkspaceBuilder(example_config_fixed_override)
+    assert ws_builder.measurements() == expected_measurement_fixed_override
+    assert [rec.message for rec in caplog.records] == [
+        "NormFactor mu has Nominal value 1.0, overriding with fixed value 0.0"
+    ]
+    caplog.clear()
+
+
+@mock.patch(
+    "cabinetry.workspace.histo.Histogram.from_config",
+    return_value=histo.Histogram.from_arrays([0, 1], [10.0], [0.1]),
+)
+def test_WorkspaceBuilder_build_fixed_modifier_name(mock_histogram):
+    cfg = {
+        "General": {
+            "Measurement": "meas",
+            "POI": "mu",
+            "HistogramFolder": "path",
+            "Fixed": [
+                {"Name": "mu", "Value": 0.0},
+                {"Name": "SharedSys", "Value": 1.5},
+            ],
+        },
+        "Regions": [{"Name": "SR"}],
+        "Samples": [
+            {"Name": "Data", "Data": True},
+            {"Name": "Sig"},
+            {"Name": "Bkg"},
+        ],
+        "NormFactors": [{"Name": "mu", "Nominal": 1.0, "Samples": "Sig"}],
+        "Systematics": [
+            {
+                "Name": "Sys_Sig",
+                "ModifierName": "SharedSys",
+                "Type": "Normalization",
+                "Samples": "Sig",
+                "Up": {"Normalization": 0.1},
+                "Down": {"Normalization": -0.1},
+            },
+            {
+                "Name": "Sys_Bkg",
+                "ModifierName": "SharedSys",
+                "Type": "Normalization",
+                "Samples": "Bkg",
+                "Up": {"Normalization": 0.2},
+                "Down": {"Normalization": -0.2},
+            },
+        ],
+    }
+    ws = workspace.build(cfg, with_validation=True)
+    model = pyhf.Workspace(ws).model()
+    par_inits = dict(zip(model.config.par_names, model.config.suggested_init()))
+    par_fixed = dict(zip(model.config.par_names, model.config.suggested_fixed()))
+    assert par_inits["mu"] == 0.0
+    assert par_fixed["mu"] is True
+    assert par_inits["SharedSys"] == 1.5
+    assert par_fixed["SharedSys"] is True
 
 
 @mock.patch(

@@ -344,9 +344,13 @@ class WorkspaceBuilder:
             init = nf.get("Nominal", None)
             bounds = nf.get("Bounds", None)
             fixed = self._constant_parameter_setting(nf_name)
-            if (init is None) and (fixed is not None):
-                # if no initial value is specified, but a constant setting
-                # is requested, set the initial value to the constant value
+            if fixed is not None:
+                if (init is not None) and (init != fixed):
+                    log.warning(
+                        f"NormFactor {nf_name} has Nominal value {init}, "
+                        f"overriding with fixed value {fixed}"
+                    )
+                # constant setting overrides initial value if specified
                 init = fixed
 
             parameter = {"name": nf_name}
@@ -359,11 +363,16 @@ class WorkspaceBuilder:
 
             parameters_list.append(parameter)
 
+        seen_sys_names: set[str] = set()
         for sys in self.config.get("Systematics", []):
             # when there are many more systematics than NormFactors, it would be more
             # efficient to loop over fixed parameters and exclude all NormFactor related
             # ones to set all the remaining ones to constant (which are systematics)
-            sys_name = sys["Name"]  # every systematic has a name
+            # take name of modifier from ModifierName if set, default to systematic name
+            sys_name = sys.get("ModifierName", sys["Name"])
+            if sys_name in seen_sys_names:
+                continue
+            seen_sys_names.add(sys_name)
             fixed = self._constant_parameter_setting(sys_name)
             if fixed is not None:
                 parameter = {"name": sys_name}
