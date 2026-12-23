@@ -13,7 +13,7 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest]
-        python-version: ['3.14']
+        python-version: ['3.15']
 
     steps:
     - uses: actions/checkout@v6
@@ -38,7 +38,7 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest]
-        python-version: ['3.14']
+        python-version: ['3.15']
 
     steps:
     - uses: actions/checkout@v6
@@ -63,7 +63,7 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest]
-        python-version: ['3.14']
+        python-version: ['3.15']
 
     steps:
     - uses: actions/checkout@v6
@@ -89,7 +89,7 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest]
-        python-version: ['3.14']
+        python-version: ['3.15']
 
     steps:
     - uses: actions/checkout@v6
