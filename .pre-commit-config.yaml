@@ -7,10 +7,10 @@ repos:
     rev: v2.4.1
     hooks:
     -   id: mypy
-        name: mypy with Python 3.14
+        name: mypy with Python 3.15
         files: src/cabinetry
         additional_dependencies: ["numpy>=2.3.0", "boost-histogram>=1.0.1", "click>=8", "types-tabulate", "types-PyYAML", "hist>=2.3.0", "matplotlib>=3.11.0"]
-        args: ["--python-version=3.14"]
+        args: ["--python-version=3.15"]
 -   repo: https://github.com/pycqa/flake8
     rev: 7.5.0
     hooks:
