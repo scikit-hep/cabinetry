@@ -6,10 +6,10 @@ authors:
   given-names: "Alexander"
   orcid: "https://orcid.org/0000-0002-8924-5885"
   affiliation: "University of Wisconsin-Madison"
-title: "cabinetry: v0.6.0"
-version: 0.6.0
+title: "cabinetry: v0.7.0"
+version: 0.7.0
 doi: 10.5281/zenodo.4742752
-repository-code: "https://github.com/scikit-hep/cabinetry/releases/tag/v0.6.0"
+repository-code: "https://github.com/scikit-hep/cabinetry/releases/tag/v0.7.0"
 url: "https://cabinetry.readthedocs.io/"
 keywords:
   - python

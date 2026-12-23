@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "cabinetry"
-version = "0.6.0"
+version = "0.7.0"
 description = "design and steer profile likelihood fits"
 readme = "README.md"
 license = { text = "BSD-3-Clause" }  # SPDX short identifier
