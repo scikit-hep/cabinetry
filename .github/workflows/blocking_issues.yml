@@ -10,9 +10,13 @@ jobs:
   blocking_issues:
     runs-on: ubuntu-latest
     name: Checks for blocking issues
+    permissions:
+      issues: write
+      pull-requests: write
+      actions: write  # re-runs this workflow on blocked PRs when a blocker closes
 
     steps:
-      - uses: Levi-Lesches/blocking-issues@v2
+      - uses: Levi-Lesches/blocking-issues@2eeffdc6b055341f635eb0f3e4aea671516a61dc  # v2.0.4
         with:
           # Optional: Choose an existing label to use instead of creating a new one.
           # If the label cannot be found, the default one will be created and used.
