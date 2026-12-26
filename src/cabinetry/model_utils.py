@@ -363,23 +363,23 @@ def yield_stdev(
               the standard deviations per sample (the last sample corresponds to a sum
               over all samples)
     """
+    # Uncertainties depend on the ordered groups of input samples, not their labels.
+    sample_groups: tuple[tuple[int, ...], ...] = ()
     if sample_update_map is not None:
         light_model = LightModel(model, sample_update_map)
-        samples_string = ",".join(light_model.config.samples)
-    else:
-        samples_string = ",".join(model.config.samples)
+        sample_groups = tuple(
+            tuple(group) for group in light_model.config.merged_samples_indices
+        )
 
     # check whether results are already stored in cache
-    cached_results = _YIELD_STDEV_CACHE.get(
-        (
-            _hashable_model_key(model),
-            tuple(parameters),
-            tuple(uncertainty),
-            corr_mat.data.tobytes(),
-            samples_string,
-        ),
-        None,
+    cache_key = (
+        _hashable_model_key(model),
+        tuple(parameters),
+        tuple(uncertainty),
+        corr_mat.data.tobytes(),
+        sample_groups,
     )
+    cached_results = _YIELD_STDEV_CACHE.get(cache_key)
     if cached_results is not None:
         # return results from cache
         return cached_results
@@ -525,17 +525,7 @@ def yield_stdev(
     log.debug(f"total stdev per channel is {total_stdev_chan}")
 
     # save to cache
-    _YIELD_STDEV_CACHE.update(
-        {
-            (
-                _hashable_model_key(model),
-                tuple(parameters),
-                tuple(uncertainty),
-                corr_mat.data.tobytes(),
-                samples_string,
-            ): (total_stdev_per_bin, total_stdev_per_channel)
-        }
-    )
+    _YIELD_STDEV_CACHE[cache_key] = (total_stdev_per_bin, total_stdev_per_channel)
 
     return total_stdev_per_bin, total_stdev_per_channel
 
