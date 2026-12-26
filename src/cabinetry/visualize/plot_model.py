@@ -14,6 +14,23 @@ from cabinetry.visualize import utils
 log = logging.getLogger(__name__)
 
 
+def _uncertainty_band(
+    ax: mpl.axes.Axes,
+    bin_edges: np.ndarray,
+    center: np.ndarray | float,
+    uncertainty: np.ndarray,
+) -> mpl.patches.StepPatch:
+    """Draw a hatched band around the given bin values."""
+    return ax.stairs(
+        center + uncertainty,
+        bin_edges,
+        baseline=center - uncertainty,
+        color="gray",
+        linewidth=0,
+        hatch="///",
+    )
+
+
 def data_mc(
     histogram_dict_list: list[dict[str, Any]],
     total_model_unc: np.ndarray,
@@ -94,7 +111,6 @@ def data_mc(
     total_yield = np.zeros_like(mc_histograms_yields[0])
     bin_right_edges = bin_edges[1:]
     bin_left_edges = bin_edges[:-1]
-    bin_width = bin_right_edges - bin_left_edges
     bin_centers = 0.5 * (bin_left_edges + bin_right_edges)
     # center data visually in bins if horizontal log scale is used
     bin_centers_data = (
@@ -102,35 +118,23 @@ def data_mc(
         if log_scale_x
         else bin_centers
     )
-    mc_containers = []
+    mc_stairs = []
     for mc_sample_yield, sample_label in zip(mc_histograms_yields, mc_labels):
-        mc_container = ax1.bar(
-            bin_centers,
-            mc_sample_yield,
-            width=bin_width,
-            bottom=total_yield,
-            color=colors[sample_label] if colors else None,
+        sample_top = total_yield + mc_sample_yield
+        style: dict[str, Any] = {"color": colors[sample_label]} if colors else {}
+        mc_stairs.append(
+            ax1.stairs(sample_top, bin_edges, baseline=total_yield, fill=True, **style)
         )
-        mc_containers.append(mc_container)
 
         # add a black line on top of each sample
         line_x = [y for y in bin_edges for _ in range(2)][1:-1]
-        line_y = [y for y in (mc_sample_yield + total_yield) for _ in range(2)]
+        line_y = [y for y in sample_top for _ in range(2)]
         ax1.plot(line_x, line_y, "-", color="black", linewidth=0.5)
 
-        total_yield += mc_sample_yield
+        total_yield = sample_top
 
     # add total MC uncertainty
-    mc_unc_container = ax1.bar(
-        bin_centers,
-        2 * total_model_unc,
-        width=bin_width,
-        bottom=total_yield - total_model_unc,
-        fill=False,
-        linewidth=0,
-        edgecolor="gray",
-        hatch=3 * "/",
-    )
+    mc_unc_band = _uncertainty_band(ax1, bin_edges, total_yield, total_model_unc)
 
     # plot data
     data_container = ax1.errorbar(
@@ -164,17 +168,8 @@ def data_mc(
 
     # add uncertainty band around y=1
     rel_mc_unc = total_model_unc / total_yield
-    # do not show band in bins where total model yield is 0
-    ax2.bar(
-        bin_centers[nonzero_model_yield],
-        2 * rel_mc_unc[nonzero_model_yield],
-        width=bin_width[nonzero_model_yield],
-        bottom=1.0 - rel_mc_unc[nonzero_model_yield],
-        fill=False,
-        linewidth=0,
-        edgecolor="gray",
-        hatch=3 * "/",
-    )
+    rel_mc_unc[~nonzero_model_yield] = np.nan
+    _uncertainty_band(ax2, bin_edges, 1.0, rel_mc_unc)
 
     # data in ratio plot
     data_model_ratio = data_histogram_yields / total_yield
@@ -226,10 +221,14 @@ def data_mc(
 
     # MC contributions in inverse order, such that first legend entry corresponds to
     # the last (highest) contribution to the stack
-    all_containers = mc_containers[::-1] + [mc_unc_container, data_container]
+    legend_handles: list[mpl.artist.Artist | mpl.container.ErrorbarContainer] = [
+        *reversed(mc_stairs),
+        mc_unc_band,
+        data_container,
+    ]
     all_labels = mc_labels[::-1] + ["Uncertainty", data_label]
     ax1.legend(
-        all_containers, all_labels, frameon=False, fontsize="large", loc="upper right"
+        legend_handles, all_labels, frameon=False, fontsize="large", loc="upper right"
     )
 
     ax1.set_xlim(bin_edges[0], bin_edges[-1])
@@ -287,7 +286,6 @@ def templates(
     Returns:
         matplotlib.figure.Figure: the template figure
     """
-    bin_width = bin_edges[1:] - bin_edges[:-1]
     bin_centers = 0.5 * (bin_edges[:-1] + bin_edges[1:])
 
     mpl.style.use("petroff10")
@@ -298,17 +296,9 @@ def templates(
 
     # ratio plot line through unity and stat. uncertainty of nominal
     ax2.plot([bin_edges[0], bin_edges[-1]], [1, 1], "--", color="black", linewidth=1)
-    rel_nominal_stat_unc = nominal_histo["stdev"] / nominal_histo["yields"]
-    ax2.bar(
-        bin_centers,
-        2 * rel_nominal_stat_unc,
-        width=bin_width,
-        bottom=1 - rel_nominal_stat_unc,
-        fill=False,
-        linewidth=0,
-        edgecolor="gray",
-        hatch=3 * "/",
-    )
+    rel_nominal_stat_unc = nominal_histo["stdev"] / np.abs(nominal_histo["yields"])
+    rel_nominal_stat_unc[nominal_histo["yields"] == 0] = np.nan
+    _uncertainty_band(ax2, bin_edges, 1.0, rel_nominal_stat_unc)
 
     colors = ["black", "C0", "C1", "C0", "C1"]
     linestyles = ["-", ":", ":", "--", "--"]
@@ -353,15 +343,8 @@ def templates(
         ax1.plot(line_x, line_y, color=color, linestyle=linestyle, label=template_label)
         if template_label == "nominal":
             # band for stat. uncertainty of nominal prediction
-            ax1.bar(
-                bin_centers,
-                2 * nominal_histo["stdev"],
-                width=bin_width,
-                bottom=nominal_histo["yields"] - nominal_histo["stdev"],
-                fill=False,
-                linewidth=0,
-                edgecolor="gray",
-                hatch=3 * "/",
+            _uncertainty_band(
+                ax1, bin_edges, nominal_histo["yields"], nominal_histo["stdev"]
             )
         else:
             # error bars for up/down variations
