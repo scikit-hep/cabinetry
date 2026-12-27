@@ -661,6 +661,7 @@ def test_match_fit_results(mock_pars, mock_uncs):
     )
     assert matched_fit_res.best_twice_nll == 5.0
     assert matched_fit_res.goodness_of_fit == 0.1
+    assert matched_fit_res.minos_uncertainty is not fit_results.minos_uncertainty
 
     # all parameters are new
     mock_model.config.par_names = ["par_d", "par_e"]

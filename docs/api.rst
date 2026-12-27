@@ -76,6 +76,7 @@ cabinetry.fit.results_containers
 
 .. automodule:: cabinetry.fit.results_containers
     :members:
+    :inherited-members: tuple
 
 
 cabinetry.visualize
