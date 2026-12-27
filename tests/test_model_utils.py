@@ -267,6 +267,42 @@ def test__hashable_model_key(example_spec):
     )
 
 
+def test_yield_stdev_cache_distinguishes_sample_groups(
+    example_spec_multiple_backgrounds,
+):
+    model = pyhf.Workspace(example_spec_multiple_backgrounds).model()
+    backgrounds = ["Background", "Background 2"]
+    first = model_utils.prediction(
+        model, sample_update_map={"A": backgrounds, "B": ["Signal"]}
+    )
+    second = model_utils.prediction(
+        model, sample_update_map={"A": ["Signal"], "B": backgrounds}
+    )
+
+    # Only the two groups trade places. The total stays at the end.
+    channels = np.asarray(first.total_stdev_model_channels)
+    bins = np.asarray(first.total_stdev_model_bins)
+    assert channels[0, 0] > channels[0, 1]
+    assert np.allclose(second.total_stdev_model_bins, bins[:, [1, 0, 2]])
+    assert np.allclose(second.total_stdev_model_channels, channels[:, [1, 0, 2]])
+
+
+def test_prediction_returns_independent_uncertainties():
+    model = pyhf.simplemodels.uncorrelated_background(
+        signal=[5.0, 6.0], bkg=[20.0, 30.0], bkg_uncertainty=[3.0, 4.0]
+    )
+    samples = ["background", "signal"]
+    result = model_utils.prediction(model, sample_update_map={"total": samples})
+
+    # Mutate the first result and then a cache hit for the same group.
+    for label in ("merged", "renamed"):
+        result.total_stdev_model_bins[0][0][0] = -1.0
+        result.total_stdev_model_channels[0][0] = -1.0
+        result = model_utils.prediction(model, sample_update_map={label: samples})
+        assert np.allclose(result.total_stdev_model_bins[0][0], [3.0, 4.0])
+        assert result.total_stdev_model_channels[0][0] == pytest.approx(5.0)
+
+
 def test_yield_stdev(
     example_spec,
     example_spec_multibin,
@@ -331,7 +367,7 @@ def test_yield_stdev(
         tuple(parameters),
         tuple(uncertainty),
         corr_mat.tobytes(),
-        ",".join(model.config.samples),
+        (),
     ]
     for i_reg in range(2):
         assert np.allclose(from_cache[0][i_reg], expected_stdev_bin[i_reg])
@@ -362,7 +398,7 @@ def test_yield_stdev(
     # new sample in front, uncertainties sum linear
     assert np.allclose(total_stdev_bin, [[[6.6920143], [1.96823950], [8.66025380]]])
     assert np.allclose(total_stdev_chan, [[6.6920143, 1.96823950, 8.66025380]])
-    assert "total bkg,Signal" in [k[-1] for k in model_utils._YIELD_STDEV_CACHE.keys()]
+    assert ((0, 1),) in [k[-1] for k in model_utils._YIELD_STDEV_CACHE.keys()]
 
     # full cancellation when combining samples
     model = pyhf.Workspace(example_spec_histosys_cancellation).model()
