@@ -287,6 +287,22 @@ def test_yield_stdev_cache_distinguishes_sample_groups(
     assert np.allclose(second.total_stdev_model_channels, channels[:, [1, 0, 2]])
 
 
+def test_prediction_returns_independent_uncertainties():
+    model = pyhf.simplemodels.uncorrelated_background(
+        signal=[5.0, 6.0], bkg=[20.0, 30.0], bkg_uncertainty=[3.0, 4.0]
+    )
+    samples = ["background", "signal"]
+    result = model_utils.prediction(model, sample_update_map={"total": samples})
+
+    # Mutate the first result and then a cache hit for the same group.
+    for label in ("merged", "renamed"):
+        result.total_stdev_model_bins[0][0][0] = -1.0
+        result.total_stdev_model_channels[0][0] = -1.0
+        result = model_utils.prediction(model, sample_update_map={label: samples})
+        assert np.allclose(result.total_stdev_model_bins[0][0], [3.0, 4.0])
+        assert result.total_stdev_model_channels[0][0] == pytest.approx(5.0)
+
+
 def test_yield_stdev(
     example_spec,
     example_spec_multibin,

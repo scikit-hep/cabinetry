@@ -328,6 +328,16 @@ def _hashable_model_key(
     return (spec_str, tuple(interpcodes))
 
 
+def _copy_yield_stdev(
+    per_bin: list[list[list[float]]], per_channel: list[list[float]]
+) -> tuple[list[list[list[float]]], list[list[float]]]:
+    """Copy the nested lists so callers cannot change cached uncertainties."""
+    return (
+        [[sample.copy() for sample in channel] for channel in per_bin],
+        [channel.copy() for channel in per_channel],
+    )
+
+
 def yield_stdev(
     model: pyhf.pdf.Model,
     parameters: np.ndarray,
@@ -381,8 +391,7 @@ def yield_stdev(
     )
     cached_results = _YIELD_STDEV_CACHE.get(cache_key)
     if cached_results is not None:
-        # return results from cache
-        return cached_results
+        return _copy_yield_stdev(*cached_results)
 
     # the lists up_variations and down_variations will contain the model distributions
     # with all parameters varied individually within uncertainties
@@ -527,7 +536,7 @@ def yield_stdev(
     # save to cache
     _YIELD_STDEV_CACHE[cache_key] = (total_stdev_per_bin, total_stdev_per_channel)
 
-    return total_stdev_per_bin, total_stdev_per_channel
+    return _copy_yield_stdev(total_stdev_per_bin, total_stdev_per_channel)
 
 
 def prediction(
