@@ -13,9 +13,8 @@ def test_FitResults():
     corr_mat = np.asarray([[1.0]])
     best_twice_nll = 2.0
     minuit_obj = iminuit.Minuit(lambda x: x, x=1)
-    fit_results = fit.FitResults(
-        bestfit, uncertainty, labels, corr_mat, best_twice_nll, minuit_obj=minuit_obj
-    )
+    args = (bestfit, uncertainty, labels, corr_mat, best_twice_nll)
+    fit_results = fit.FitResults(*args, minuit_obj=minuit_obj)
     assert np.allclose(fit_results.bestfit, bestfit)
     assert np.allclose(fit_results.uncertainty, uncertainty)
     assert fit_results.labels == labels
@@ -24,6 +23,17 @@ def test_FitResults():
     assert fit_results.goodness_of_fit == -1
     assert fit_results.minos_uncertainty == {}
     assert fit_results.minuit_obj == minuit_obj
+
+    other = fit.FitResults(*args)
+    fit_results.minos_uncertainty["par_a"] = (-0.1, 0.2)
+    assert other.minos_uncertainty == {}
+    defaults = fit.FitResults._field_defaults
+    assert defaults["minos_uncertainty"] == {}
+    assert fit_results._replace(**defaults).minos_uncertainty == {}
+
+    for provided in ({}, {"par_a": (-0.1, 0.2)}):
+        explicit = fit.FitResults(*args, minos_uncertainty=provided)
+        assert explicit.minos_uncertainty is provided
 
 
 def test_RankingResults():

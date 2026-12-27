@@ -6,7 +6,18 @@ import iminuit
 import numpy as np
 
 
-class FitResults(NamedTuple):
+class _FitResults(NamedTuple):
+    bestfit: np.ndarray
+    uncertainty: np.ndarray
+    labels: list[str]
+    corr_mat: np.ndarray
+    best_twice_nll: float
+    goodness_of_fit: float
+    minos_uncertainty: dict[str, tuple[float, float]]
+    minuit_obj: iminuit.Minuit | None
+
+
+class FitResults(_FitResults):
     """Collects fit results in one object.
 
     Args:
@@ -17,19 +28,43 @@ class FitResults(NamedTuple):
         corr_mat (np.ndarray): parameter correlation matrix
         best_twice_nll (float): -2 log(likelihood) at best-fit point
         goodness_of_fit (float, optional): goodness-of-fit p-value, defaults to -1
-        minos_uncertainty (dict[str, tuple[float, float]]): uncertainties of best-fit
-            parameter results indexed by parameter name, calculated with MINOS
+        minos_uncertainty (dict[str, tuple[float, float]], optional): MINOS
+            uncertainties by parameter name, defaults to a new empty dictionary
         minuit_obj (iminuit.Minuit, optional): underlying minimizer
     """
 
-    bestfit: np.ndarray
-    uncertainty: np.ndarray
-    labels: list[str]
-    corr_mat: np.ndarray
-    best_twice_nll: float
-    goodness_of_fit: float = -1
-    minos_uncertainty: dict[str, tuple[float, float]] = {}
-    minuit_obj: iminuit.Minuit | None = None
+    __slots__ = ()
+    __annotations__ = _FitResults.__annotations__.copy()
+    # _replace(**FitResults._field_defaults) bypasses __new__ and needs a dict.
+    _field_defaults = {
+        "goodness_of_fit": -1,
+        "minos_uncertainty": {},
+        "minuit_obj": None,
+    }
+
+    def __new__(
+        cls,
+        bestfit: np.ndarray,
+        uncertainty: np.ndarray,
+        labels: list[str],
+        corr_mat: np.ndarray,
+        best_twice_nll: float,
+        goodness_of_fit: float = -1,
+        minos_uncertainty: dict[str, tuple[float, float]] | None = None,
+        minuit_obj: iminuit.Minuit | None = None,
+    ) -> "FitResults":
+        """Create a separate MINOS dictionary when none is supplied."""
+        return super().__new__(
+            cls,
+            bestfit,
+            uncertainty,
+            labels,
+            corr_mat,
+            best_twice_nll,
+            goodness_of_fit,
+            {} if minos_uncertainty is None else minos_uncertainty,
+            minuit_obj,
+        )
 
 
 class RankingResults(NamedTuple):
