@@ -1,7 +1,6 @@
 """Provides a histogram class based on boost-histogram."""
 
 import logging
-import os
 import pathlib
 from typing import Any, Literal, TypeVar
 
@@ -178,8 +177,7 @@ class Histogram(bh.Histogram, family=cabinetry):
         log.debug(f"saving histogram to {histo_path.with_suffix('.npz')}")
 
         # create output directory if it does not exist yet
-        if not os.path.exists(histo_path.parent):
-            os.mkdir(histo_path.parent)
+        histo_path.parent.mkdir(parents=True, exist_ok=True)
         np.savez(
             histo_path.with_suffix(".npz"),
             yields=self.yields,
