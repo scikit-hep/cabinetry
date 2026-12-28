@@ -177,6 +177,11 @@ def test_Histogram_save(tmp_path, example_histograms, histogram_helpers):
     hist.save(fname)
     hist_loaded = histo.Histogram.from_path(fname, modified=False)
     histogram_helpers.assert_equal(hist, hist_loaded)
+    # multiple nested subdirectories need to be created
+    fname = tmp_path / "nested" / "subdir" / "file"
+    hist.save(fname)
+    hist_loaded = histo.Histogram.from_path(fname, modified=False)
+    histogram_helpers.assert_equal(hist, hist_loaded)
 
 
 def test_Histogram_validate(caplog, example_histograms):
