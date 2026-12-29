@@ -753,6 +753,8 @@ def test_ranking(mock_fit, example_spec):
     * 6,  # fits for custom parameter range
 )
 def test_scan(mock_fit, example_spec):
+    # Keep a nuisance parameter free so each scan point requires a fit.
+    example_spec["measurements"][0]["config"]["parameters"][0]["fixed"] = False
     expected_scan_values = np.linspace(1.1, 1.5, 11)
     # -2 log(L) from unconstrained fit subtracted from expected NLLs
     expected_delta_nlls = np.abs(np.linspace(-5, 5, 11))
@@ -783,7 +785,7 @@ def test_scan(mock_fit, example_spec):
         assert mock_fit.call_args_list[i + 1][0] == ((model, data))
         assert mock_fit.call_args_list[i + 1][1] == {
             "init_pars": [scan_val, 1.1],
-            "fix_pars": [True, True],
+            "fix_pars": [True, False],
             "par_bounds": None,
             "strategy": None,
             "maxiter": None,
@@ -825,6 +827,43 @@ def test_scan(mock_fit, example_spec):
     # unknown parameter
     with pytest.raises(ValueError, match="parameter abc not found in model"):
         fit.scan(model, data, "abc")
+
+
+@pytest.mark.parametrize(
+    "model_fixed, fix_pars, par_range",
+    [
+        (True, None, (0.95, 1.05)),
+        (False, [False, True], None),
+        (True, [False, False], (0.95, 1.05)),
+    ],
+)
+def test_scan_reference_fit(example_spec, model_fixed, fix_pars, par_range):
+    example_spec["measurements"][0]["config"]["parameters"][0]["fixed"] = model_fixed
+    # Keep the profiled signal strength inside its bounds throughout the scan.
+    example_spec["observations"][0]["data"] = [52]
+    model, data = model_utils.model_and_data(example_spec)
+    original_fixed = None if fix_pars is None else fix_pars.copy()
+
+    result = fit.scan(
+        model,
+        data,
+        "staterror_Signal-Region[0]",
+        fix_pars=fix_pars,
+        par_range=par_range,
+        n_steps=3,
+        tolerance=1e-6,
+    )
+
+    # The free signal strength fits the count exactly at each point, leaving
+    # only the Gaussian constraint on the statistical nuisance parameter.
+    width = 2.6 / 51.8
+    expected = ((result.parameter_values - 1.0) / width) ** 2
+    np.testing.assert_allclose(result.delta_nlls, expected, atol=1e-5)
+    assert result.bestfit == pytest.approx(1.0, abs=1e-5)
+    assert result.uncertainty == pytest.approx(width, rel=1e-3)
+    assert np.all(np.diff(result.parameter_values) > 0)
+    assert fix_pars == original_fixed
+    assert model.config.suggested_fixed() == [False, model_fixed]
 
 
 def test_limit(example_spec_with_background, caplog):
@@ -1075,3 +1114,25 @@ def test_significance(example_spec_with_background):
     assert mock_backend.call_args_list[0][1] == {}
     # resetting back to scipy
     assert mock_backend.call_args_list[1][0][1].name == "scipy"
+
+
+@pytest.mark.parametrize("custom_fit", [False, True])
+def test_scan_no_free_nuisance(example_spec, custom_fit):
+    model, data = model_utils.model_and_data(example_spec)
+    result = fit.scan(
+        model,
+        data,
+        "Signal strength",
+        fix_pars=[True, True],
+        custom_fit=custom_fit,
+        par_range=(0.9, 1.1),
+        n_steps=3,
+    )
+    nuisance = model.config.suggested_init()[1]
+    expected = [
+        -2 * model.logpdf([mu, nuisance], data)[0] for mu in result.parameter_values
+    ]
+    reference = -2 * model.logpdf([result.bestfit, nuisance], data)[0]
+    np.testing.assert_allclose(
+        result.delta_nlls, np.asarray(expected) - reference, atol=1e-6
+    )

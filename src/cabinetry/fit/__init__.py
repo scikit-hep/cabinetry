@@ -694,7 +694,8 @@ def scan(
     If no parameter range is specified, center the scan around the best-fit result for
     the parameter that is being scanned, and scan over twice its uncertainty in each
     direction. The reported likelihood values are the differences between -2 log(L) at
-    each point in the scan and the global minimum.
+    each point in the scan and the global minimum. The scanned parameter is free
+    in the reference fit even if fixed by the model or by ``fix_pars``.
 
     Args:
         model (pyhf.pdf.Model): model to use in fits
@@ -734,7 +735,12 @@ def scan(
     if par_index is None:
         raise ValueError(f"parameter {par_name} not found in model")
 
-    # run a fit with the parameter not held constant, to find the best-fit point
+    # Release only the scanned parameter when finding the reference minimum.
+    fixed = list(fix_pars) if fix_pars is not None else model.config.suggested_fixed()
+    if fixed[par_index]:
+        fix_pars = fixed.copy()
+        fix_pars[par_index] = False
+
     fit_results = _fit_model(
         model,
         data,
@@ -757,16 +763,9 @@ def scan(
     scan_values = np.linspace(par_range[0], par_range[1], n_steps)
     delta_nlls = np.zeros_like(scan_values)  # holds results
 
-    # need to get values for parameter settings, as they will be partially changed
-    # during the scan (init/fix changes)
-    # use parameter settings provided in function arguments if they exist, else defaults
     init_pars = init_pars or model.config.suggested_init()
-    if fix_pars is not None:
-        fix_pars = fix_pars.copy()  # do not modify provided list
-    else:
-        fix_pars = model.config.suggested_fixed()
-
-    fix_pars[par_index] = True  # hold scan parameter constant in fits
+    fix_pars_scan = fixed.copy()
+    fix_pars_scan[par_index] = True  # hold scan parameter constant in fits
 
     log.info(
         f"performing likelihood scan for {par_name} in range ({par_range[0]:.3f}, "
@@ -776,11 +775,17 @@ def scan(
         log.debug(f"performing fit with {par_name} = {par_value:.3f}")
         init_pars_scan = init_pars.copy()
         init_pars_scan[par_index] = par_value
+        if all(fix_pars_scan):
+            # No parameters remain to minimize over at this point.
+            delta_nlls[i_par] = (
+                -2 * model.logpdf(init_pars_scan, data)[0] - nominal_twice_nll
+            )
+            continue
         scan_fit_results = _fit_model(
             model,
             data,
             init_pars=init_pars_scan,
-            fix_pars=fix_pars,
+            fix_pars=fix_pars_scan,
             par_bounds=par_bounds,
             strategy=strategy,
             maxiter=maxiter,
