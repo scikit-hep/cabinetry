@@ -753,6 +753,8 @@ def test_ranking(mock_fit, example_spec):
     * 6,  # fits for custom parameter range
 )
 def test_scan(mock_fit, example_spec):
+    # Keep a nuisance parameter free so each scan point requires a fit.
+    example_spec["measurements"][0]["config"]["parameters"][0]["fixed"] = False
     expected_scan_values = np.linspace(1.1, 1.5, 11)
     # -2 log(L) from unconstrained fit subtracted from expected NLLs
     expected_delta_nlls = np.abs(np.linspace(-5, 5, 11))
@@ -783,7 +785,7 @@ def test_scan(mock_fit, example_spec):
         assert mock_fit.call_args_list[i + 1][0] == ((model, data))
         assert mock_fit.call_args_list[i + 1][1] == {
             "init_pars": [scan_val, 1.1],
-            "fix_pars": [True, True],
+            "fix_pars": [True, False],
             "par_bounds": None,
             "strategy": None,
             "maxiter": None,
