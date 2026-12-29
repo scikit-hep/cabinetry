@@ -777,7 +777,9 @@ def scan(
         init_pars_scan[par_index] = par_value
         if custom_fit and all(fix_pars_scan):
             # No parameters remain to minimize over at this point.
-            delta_nlls[i_par] = -2 * model.logpdf(init_pars_scan, data)[0] - nominal_twice_nll
+            delta_nlls[i_par] = (
+                -2 * model.logpdf(init_pars_scan, data)[0] - nominal_twice_nll
+            )
             continue
         scan_fit_results = _fit_model(
             model,

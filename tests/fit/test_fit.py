@@ -1118,10 +1118,19 @@ def test_significance(example_spec_with_background):
 def test_scan_no_free_nuisance(example_spec, custom_fit):
     model, data = model_utils.model_and_data(example_spec)
     result = fit.scan(
-        model, data, "Signal strength", fix_pars=[True, True],
-        custom_fit=custom_fit, par_range=(0.9, 1.1), n_steps=3,
+        model,
+        data,
+        "Signal strength",
+        fix_pars=[True, True],
+        custom_fit=custom_fit,
+        par_range=(0.9, 1.1),
+        n_steps=3,
     )
     nuisance = model.config.suggested_init()[1]
-    expected = [-2 * model.logpdf([mu, nuisance], data)[0] for mu in result.parameter_values]
+    expected = [
+        -2 * model.logpdf([mu, nuisance], data)[0] for mu in result.parameter_values
+    ]
     reference = -2 * model.logpdf([result.bestfit, nuisance], data)[0]
-    np.testing.assert_allclose(result.delta_nlls, np.asarray(expected) - reference, atol=1e-6)
+    np.testing.assert_allclose(
+        result.delta_nlls, np.asarray(expected) - reference, atol=1e-6
+    )
