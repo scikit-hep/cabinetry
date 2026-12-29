@@ -6,7 +6,18 @@ import iminuit
 import numpy as np
 
 
-class FitResults(NamedTuple):
+class _FitResults(NamedTuple):
+    bestfit: np.ndarray
+    uncertainty: np.ndarray
+    labels: list[str]
+    corr_mat: np.ndarray
+    best_twice_nll: float
+    goodness_of_fit: float
+    minos_uncertainty: dict[str, tuple[float, float]]
+    minuit_obj: iminuit.Minuit | None
+
+
+class FitResults(_FitResults):
     """Collects fit results in one object.
 
     Args:
@@ -22,14 +33,31 @@ class FitResults(NamedTuple):
         minuit_obj (iminuit.Minuit, optional): underlying minimizer
     """
 
-    bestfit: np.ndarray
-    uncertainty: np.ndarray
-    labels: list[str]
-    corr_mat: np.ndarray
-    best_twice_nll: float
-    goodness_of_fit: float = -1
-    minos_uncertainty: dict[str, tuple[float, float]] = {}
-    minuit_obj: iminuit.Minuit | None = None
+    __slots__ = ()
+
+    def __new__(
+        cls,
+        bestfit: np.ndarray,
+        uncertainty: np.ndarray,
+        labels: list[str],
+        corr_mat: np.ndarray,
+        best_twice_nll: float,
+        goodness_of_fit: float = -1,
+        minos_uncertainty: dict[str, tuple[float, float]] | None = None,
+        minuit_obj: iminuit.Minuit | None = None,
+    ) -> "FitResults":
+        """Allocate a fresh MINOS dictionary when none is supplied."""
+        return super().__new__(
+            cls,
+            bestfit,
+            uncertainty,
+            labels,
+            corr_mat,
+            best_twice_nll,
+            goodness_of_fit,
+            {} if minos_uncertainty is None else minos_uncertainty,
+            minuit_obj,
+        )
 
 
 class RankingResults(NamedTuple):

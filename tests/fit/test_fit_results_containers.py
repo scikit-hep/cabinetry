@@ -26,6 +26,19 @@ def test_FitResults():
     assert fit_results.minuit_obj == minuit_obj
 
 
+def test_fit_results_independent_minos_defaults():
+    args = (np.array([1.0]), np.array([0.1]), ["par_a"], np.eye(1), 2.0)
+    first = fit.FitResults(*args)
+    second = fit.FitResults(*args)
+    assert first.minos_uncertainty is not second.minos_uncertainty
+    first.minos_uncertainty["par_a"] = (-0.1, 0.2)
+    assert second.minos_uncertainty == {}
+    supplied = {}
+    assert (
+        fit.FitResults(*args, minos_uncertainty=supplied).minos_uncertainty is supplied
+    )
+
+
 def test_RankingResults():
     bestfit = np.asarray([1.0])
     uncertainty = np.asarray([0.1])
