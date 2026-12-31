@@ -51,6 +51,15 @@ def test_pulls(tmp_path, utils):
         fig = plot_result.pulls(bestfit, uncertainty, labels, close_figure=True)
         assert mock_close_safe.call_args_list == [((fig, None, True), {})]
 
+    # asymmetric uncertainties (2, N)
+    asym_uncertainty = np.asarray([[0.5, 0.8, 0.4], [0.9, 1.1, 0.7]])
+    fig_asym = plot_result.pulls(bestfit, asym_uncertainty, labels, close_figure=False)
+    segments = fig_asym.axes[0].collections[0].get_segments()
+    np.testing.assert_allclose(
+        [seg[:, 0] for seg in segments],
+        [[-0.7, 0.7], [-0.8, 1.1], [-0.3, 0.8]],
+    )
+
     plt.close("all")
 
 

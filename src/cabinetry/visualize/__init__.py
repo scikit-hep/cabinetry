@@ -489,8 +489,9 @@ def pulls(
     """Draws a pull plot of parameter results and uncertainties.
 
     Args:
-        fit_results (fit.FitResults): fit results, including correlation matrix and
-            parameter labels
+        fit_results (fit.FitResults): fit results, including parameter values,
+            uncertainties (uses MINOS uncertainties if available, falling back to
+            Hessian uncertainties), and labels
         figure_folder (str | pathlib.Path, optional): path to the folder to save figures
             in, defaults to "figures"
         exclude (str | list[str] | tuple[str, ...] | None, optional): parameter or
@@ -529,6 +530,20 @@ def pulls(
     bestfit = fit_results.bestfit[mask]
     uncertainty = fit_results.uncertainty[mask]
     labels_np = labels_np[mask]
+
+    if any(label in fit_results.minos_uncertainty for label in labels_np):
+        # use asymmetric MINOS uncertainties where available, falling back to Hessian
+        unc_down = []
+        unc_up = []
+        for label, hesse_unc in zip(labels_np, uncertainty):
+            if label in fit_results.minos_uncertainty:
+                minos_down, minos_up = fit_results.minos_uncertainty[label]
+                unc_down.append(abs(minos_down))
+                unc_up.append(abs(minos_up))
+            else:
+                unc_down.append(float(hesse_unc))
+                unc_up.append(float(hesse_unc))
+        uncertainty = np.asarray([unc_down, unc_up])
 
     fig = plot_result.pulls(
         bestfit,

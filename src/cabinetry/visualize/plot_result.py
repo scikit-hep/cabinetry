@@ -74,7 +74,8 @@ def pulls(
 
     Args:
         bestfit (np.ndarray): best-fit parameter results
-        uncertainty (np.ndarray): parameter uncertainties
+        uncertainty (np.ndarray): parameter uncertainties (1D array of symmetric
+            uncertainties or ``(2, N)`` array of lower/upper uncertainties)
         labels (list[str] | np.ndarray): parameter names
         figure_path (pathlib.Path | None, optional): path where figure should be saved,
             or None to not save it, defaults to None
