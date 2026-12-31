@@ -489,6 +489,35 @@ def test_pulls(mock_draw):
     )
     assert mock_draw.call_args[1] == {"figure_path": None, "close_figure": False}
 
+    # MINOS uncertainties used where available, falling back to Hessian per parameter
+    fit_results_minos = fit.FitResults(
+        bestfit,
+        np.asarray([0.9, 1.0, 0.03, 0.7]),
+        labels,
+        np.empty(0),
+        1.0,
+        minos_uncertainty={"a": (-0.2, 0.3), "b": (-0.4, 0.6)},
+    )
+    visualize.pulls(
+        fit_results_minos,
+        figure_folder=folder_path,
+        exclude=["a"],
+        close_figure=False,
+        save_figure=False,
+    )
+    assert np.allclose(mock_draw.call_args[0][0], bestfit_expected)
+    assert np.allclose(mock_draw.call_args[0][1], np.asarray([[0.4, 0.7], [0.6, 0.7]]))
+
+    # only excluded parameter has MINOS uncertainty: keeps 1D Hessian uncertainty array
+    visualize.pulls(
+        fit_results_minos,
+        figure_folder=folder_path,
+        exclude=["a", "b"],
+        close_figure=False,
+        save_figure=False,
+    )
+    assert np.allclose(mock_draw.call_args[0][1], np.asarray([0.7]))
+
 
 @mock.patch(
     "cabinetry.visualize.plot_result.ranking", return_value=matplotlib.figure.Figure()
